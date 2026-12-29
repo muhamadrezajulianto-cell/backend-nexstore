@@ -13,6 +13,7 @@ import {
   EXCEL_CURRENCY_FMT,
 } from '../utils/reportFilter.js'
 import { createNotification } from '../services/notificationService.js'
+import { notifyAdminNewOrder } from '../services/whatsappService.js'
 import {
   ORDER_STATUS,
   ORDER_STATUS_LABELS,
@@ -200,6 +201,9 @@ export const createOrder = asyncHandler(async (req, res, next) => {
     type: 'ORDER',
     link: `/orders/${order._id}`,
   })
+
+  // Send WhatsApp notification to admin (non-blocking)
+  notifyAdminNewOrder(order, req.user)
 
   await order.populate('payment')
 
