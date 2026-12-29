@@ -38,6 +38,11 @@ export const resolveImageUrl = (url) => {
   if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) {
     return url
   }
+  const apiUrl = import.meta.env.VITE_API_URL || ''
+  if (apiUrl.startsWith('http')) {
+    const origin = apiUrl.replace(/\/api\/?$/, '').replace(/\/$/, '')
+    return `${origin}${url.startsWith('/') ? '' : '/'}${url}`
+  }
   return url
 }
 
