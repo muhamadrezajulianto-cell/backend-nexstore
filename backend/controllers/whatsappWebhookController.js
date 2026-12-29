@@ -43,6 +43,8 @@ export const handleFonnteWebhook = async (req, res) => {
   const senderRaw = req.body?.sender || req.body?.from || ''
   const messageRaw = String(req.body?.message || req.body?.text || '').trim()
 
+  console.log(`[WA Webhook] Incoming sender="${senderRaw}" message="${messageRaw}"`)
+
   if (!messageRaw.startsWith('/')) {
     return res.json({ success: true, ignored: true })
   }
@@ -57,7 +59,7 @@ export const handleFonnteWebhook = async (req, res) => {
   }
 
   if (senderWa !== adminWa) {
-    console.warn(`[WA Webhook] Perintah diabaikan dari nomor bukan admin: ${senderWa}`)
+    console.warn(`[WA Webhook] Perintah diabaikan. senderWa="${senderWa}" !== adminWa="${adminWa}"`)
     return res.json({ success: true, ignored: true })
   }
 

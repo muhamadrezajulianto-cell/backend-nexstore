@@ -3,7 +3,8 @@ const isWhatsAppConfigured = () => {
 }
 
 export const normalizeWaNumber = (raw = '') => {
-  let num = String(raw).replace(/[^\d]/g, '')
+  const base = String(raw).split('@')[0].split(':')[0]
+  let num = base.replace(/[^\d]/g, '')
   if (num.startsWith('0')) {
     num = '62' + num.slice(1)
   }
