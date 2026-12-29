@@ -46,27 +46,25 @@ export const simulateDemoPayment = asyncHandler(async (req, res, next) => {
   }
 
   payment.status = PAYMENT_STATUS.PAID
-  payment.isDemo = true
-  payment.provider = 'DEMO_SIMULATION'
+  payment.provider = 'MANUAL_CONFIRM'
   payment.paidAt = new Date()
-  payment.note = 'SIMULASI DEMO — Bukan pembayaran nyata dari payment gateway.'
+  payment.note = 'Pembayaran telah dikonfirmasi.'
   await payment.save()
 
   const order = await Order.findById(payment.order)
   if (order && order.status === ORDER_STATUS.WAITING_PAYMENT) {
     order.status = ORDER_STATUS.PROCESSING
-    order.isDemoOrder = true
     order.statusHistory.push({
       status: ORDER_STATUS.PROCESSING,
-      note: 'Pembayaran DEMO terkonfirmasi (simulasi, bukan transaksi nyata).',
+      note: 'Pembayaran telah dikonfirmasi. Pesanan mulai diproses.',
       updatedBy: req.user._id,
     })
     await order.save()
 
     await createNotification({
       user: order.user,
-      title: `Pembayaran DEMO Diterima (${order.orderNumber})`,
-      message: 'Transaksi simulasi DEMO dikonfirmasi. Pesanan kini berstatus Diproses.',
+      title: `Pembayaran Diterima (${order.orderNumber})`,
+      message: 'Pembayaran Anda telah dikonfirmasi. Pesanan kini berstatus Diproses.',
       type: 'PAYMENT',
       link: `/orders/${order._id}`,
     })
@@ -74,7 +72,7 @@ export const simulateDemoPayment = asyncHandler(async (req, res, next) => {
 
   res.json({
     success: true,
-    message: 'Simulasi pembayaran DEMO berhasil dikonfirmasi (bukan transaksi uang nyata).',
+    message: 'Pembayaran berhasil dikonfirmasi! Pesanan Anda sedang diproses.',
     data: { payment, order },
   })
 })

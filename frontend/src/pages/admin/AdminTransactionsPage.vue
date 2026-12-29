@@ -82,7 +82,6 @@
               <th class="px-4 py-3">Pengguna</th>
               <th class="px-4 py-3">Metode</th>
               <th class="px-4 py-3">Jumlah</th>
-              <th class="px-4 py-3">Mode</th>
               <th class="px-4 py-3">Status</th>
               <th class="px-4 py-3">Tanggal</th>
               <th class="px-4 py-3 text-right">Ubah</th>
@@ -92,13 +91,8 @@
             <tr v-for="p in payments" :key="p._id" class="hover:bg-slate-50">
               <td class="px-4 py-3 font-bold text-slate-900">{{ p.orderNumber }}</td>
               <td class="px-4 py-3 text-slate-600">{{ p.user?.name || '-' }}</td>
-              <td class="px-4 py-3">{{ p.method === 'BANK_TRANSFER' ? 'Transfer Bank' : p.method }}</td>
+              <td class="px-4 py-3">{{ p.method === 'BANK_TRANSFER' ? 'Transfer Bank' : p.method === 'COD' ? 'COD' : p.method }}</td>
               <td class="px-4 py-3 font-bold text-brand-600">{{ formatRupiah(p.amount) }}</td>
-              <td class="px-4 py-3">
-                <span class="px-2 py-0.5 rounded text-[10px] font-bold" :class="p.isDemo ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'">
-                  {{ p.isDemo ? 'DEMO' : 'LIVE' }}
-                </span>
-              </td>
               <td class="px-4 py-3">
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border" :class="PAYMENT_STATUS_META[p.status]?.cls">
                   {{ PAYMENT_STATUS_META[p.status]?.label || p.status }}
@@ -116,7 +110,7 @@
               </td>
             </tr>
             <tr v-if="payments.length === 0">
-              <td colspan="8" class="py-10 text-center text-slate-400">Belum ada transaksi pada periode ini.</td>
+              <td colspan="7" class="py-10 text-center text-slate-400">Belum ada transaksi pada periode ini.</td>
             </tr>
           </tbody>
         </table>

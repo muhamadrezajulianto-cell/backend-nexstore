@@ -107,35 +107,39 @@
             <h2 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
               <CreditCard class="w-4 h-4 text-brand-500" /> Metode Pembayaran
             </h2>
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-200">
-              MODE {{ PAYMENT_MODE }}
-            </span>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <label
-              class="p-4 rounded-2xl border-2 cursor-pointer flex items-start gap-3"
-              :class="paymentMethod === 'BANK_TRANSFER' ? 'border-brand-500 bg-brand-50/40' : 'border-slate-200'"
+              class="p-4 rounded-2xl border-2 cursor-pointer flex items-start gap-3 transition-colors"
+              :class="paymentMethod === 'BANK_TRANSFER' ? 'border-brand-500 bg-brand-50/40' : 'border-slate-200 hover:border-slate-300'"
             >
               <input type="radio" class="mt-1" v-model="paymentMethod" value="BANK_TRANSFER" />
               <div>
                 <p class="text-sm font-bold text-slate-900">Transfer Bank</p>
-                <p class="text-xs text-slate-500">Transfer manual ke rekening resmi toko.</p>
+                <p class="text-xs text-slate-500">Transfer ke rekening resmi toko.</p>
               </div>
             </label>
             <label
-              class="p-4 rounded-2xl border-2 cursor-pointer flex items-start gap-3"
-              :class="paymentMethod === 'QRIS' ? 'border-brand-500 bg-brand-50/40' : 'border-slate-200'"
+              class="p-4 rounded-2xl border-2 cursor-pointer flex items-start gap-3 transition-colors"
+              :class="paymentMethod === 'QRIS' ? 'border-brand-500 bg-brand-50/40' : 'border-slate-200 hover:border-slate-300'"
             >
               <input type="radio" class="mt-1" v-model="paymentMethod" value="QRIS" />
               <div>
                 <p class="text-sm font-bold text-slate-900">QRIS</p>
-                <p class="text-xs text-slate-500">Payment gateway (mode simulasi DEMO aktif).</p>
+                <p class="text-xs text-slate-500">Bayar instan menggunakan kode QRIS.</p>
+              </div>
+            </label>
+            <label
+              class="p-4 rounded-2xl border-2 cursor-pointer flex items-start gap-3 transition-colors"
+              :class="paymentMethod === 'COD' ? 'border-brand-500 bg-brand-50/40' : 'border-slate-200 hover:border-slate-300'"
+            >
+              <input type="radio" class="mt-1" v-model="paymentMethod" value="COD" />
+              <div>
+                <p class="text-sm font-bold text-slate-900">COD (Bayar di Tempat)</p>
+                <p class="text-xs text-slate-500">Bayar tunai saat pesanan tiba.</p>
               </div>
             </label>
           </div>
-          <p class="mt-3 text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
-            Catatan: Saat API payment gateway belum dihubungkan, konfirmasi pembayaran diberi label <strong>DEMO</strong> dan tidak dianggap transaksi uang nyata.
-          </p>
         </div>
 
         <!-- Note -->
@@ -199,7 +203,7 @@ import api from '@/services/api'
 import { useCartStore } from '@/stores/cart'
 import { useStorefrontStore } from '@/stores/store'
 import { useToastStore } from '@/stores/toast'
-import { formatRupiah, resolveImageUrl, getApiError, PAYMENT_MODE } from '@/composables/useFormat'
+import { formatRupiah, resolveImageUrl, getApiError } from '@/composables/useFormat'
 import EmptyState from '@/components/common/EmptyState.vue'
 
 const router = useRouter()

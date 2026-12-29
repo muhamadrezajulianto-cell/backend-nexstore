@@ -14,9 +14,6 @@
             <div>
               <div class="flex items-center gap-2">
                 <h1 class="text-xl font-extrabold text-slate-900">{{ order.orderNumber }}</h1>
-                <span v-if="order.isDemoOrder" class="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200">
-                  DEMO
-                </span>
               </div>
               <p class="text-xs text-slate-500 mt-1">Dibuat pada {{ formatDate(order.createdAt, true) }}</p>
             </div>
@@ -186,7 +183,9 @@
           <div class="space-y-2 text-sm text-slate-600 border-b border-slate-100 pb-4">
             <div class="flex justify-between">
               <span>Metode</span>
-              <span class="font-bold text-slate-900">{{ order.paymentMethod === 'BANK_TRANSFER' ? 'Transfer Bank' : 'QRIS' }}</span>
+              <span class="font-bold text-slate-900">
+                {{ order.paymentMethod === 'BANK_TRANSFER' ? 'Transfer Bank' : order.paymentMethod === 'COD' ? 'COD (Bayar di Tempat)' : 'QRIS' }}
+              </span>
             </div>
             <div class="flex justify-between">
               <span>Subtotal</span>
@@ -210,21 +209,23 @@
               <p>No. Rekening: <strong class="text-sm tracking-wider">{{ order.payment.paymentInstructions?.accountNumber }}</strong></p>
               <p>Atas Nama: <strong>{{ order.payment.paymentInstructions?.accountHolder }}</strong></p>
             </template>
+            <template v-else-if="order.paymentMethod === 'COD'">
+              <p class="text-slate-700 leading-relaxed">
+                Siapkan uang tunai sebesar <strong>{{ formatRupiah(order.totalAmount) }}</strong> untuk dibayarkan langsung kepada kurir saat pesanan diterima.
+              </p>
+            </template>
             <template v-else>
-              <p>Kode Referensi QRIS (DEMO):</p>
+              <p>Kode Referensi QRIS:</p>
               <p class="font-mono text-[11px] bg-white p-2 rounded border border-orange-200 break-all">
                 {{ order.payment.paymentInstructions?.qrString }}
               </p>
             </template>
           </div>
 
-          <!-- DEMO Warning & Simulate Button -->
-          <div v-if="order.payment?.isDemo && order.payment?.status === 'WAITING_FOR_PAYMENT'" class="space-y-2">
-            <p class="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-2.5">
-              <strong>Mode DEMO:</strong> Payment gateway belum terhubung. Tombol di bawah hanya untuk simulasi pengujian dan bukan transaksi uang nyata.
-            </p>
+          <!-- Confirm Payment Button (for Bank Transfer / QRIS) -->
+          <div v-if="order.paymentMethod !== 'COD' && order.payment?.status === 'WAITING_FOR_PAYMENT'">
             <button @click="simulateDemoPay" :disabled="acting" class="btn-primary w-full !py-2.5">
-              {{ acting ? 'Memproses...' : 'Konfirmasi Simulasi Bayar (DEMO)' }}
+              {{ acting ? 'Memproses...' : 'Konfirmasi Pembayaran' }}
             </button>
           </div>
 

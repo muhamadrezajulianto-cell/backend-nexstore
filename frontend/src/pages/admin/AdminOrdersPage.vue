@@ -96,7 +96,6 @@
             <tr v-for="o in orders" :key="o._id" class="hover:bg-slate-50">
               <td class="px-4 py-3 font-bold text-slate-900">
                 {{ o.orderNumber }}
-                <span v-if="o.isDemoOrder" class="ml-1 text-[9px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">DEMO</span>
               </td>
               <td class="px-4 py-3">
                 <p class="font-semibold text-slate-800">{{ o.user?.name }}</p>

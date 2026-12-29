@@ -50,4 +50,5 @@ export const PAYMENT_STATUS = {
 export const PAYMENT_METHODS = {
   BANK_TRANSFER: 'BANK_TRANSFER',
   QRIS: 'QRIS',
+  COD: 'COD',
 }

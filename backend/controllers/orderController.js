@@ -114,8 +114,13 @@ export const createOrder = asyncHandler(async (req, res, next) => {
   const shippingCost = subtotal >= setting.freeShippingThreshold ? 0 : baseShipping
   const totalAmount = subtotal + shippingCost
 
+  const isCod = paymentMethod === PAYMENT_METHODS.COD
   const isDemoMode = (process.env.PAYMENT_MODE || 'DEMO').toUpperCase() === 'DEMO'
   const orderNumber = generateOrderNumber()
+  const initialStatus = isCod ? ORDER_STATUS.PROCESSING : ORDER_STATUS.WAITING_PAYMENT
+  const initialNote = isCod
+    ? 'Pesanan berhasil dibuat dengan metode COD (Bayar di Tempat). Sedang diproses.'
+    : 'Pesanan berhasil dibuat. Menunggu pembayaran.'
 
   const order = await Order.create({
     orderNumber,
@@ -135,11 +140,11 @@ export const createOrder = asyncHandler(async (req, res, next) => {
     subtotal,
     totalAmount,
     paymentMethod,
-    status: ORDER_STATUS.WAITING_PAYMENT,
+    status: initialStatus,
     statusHistory: [
       {
-        status: ORDER_STATUS.WAITING_PAYMENT,
-        note: 'Pesanan berhasil dibuat. Menunggu pembayaran.',
+        status: initialStatus,
+        note: initialNote,
         updatedBy: req.user._id,
       },
     ],
@@ -153,26 +158,30 @@ export const createOrder = asyncHandler(async (req, res, next) => {
     user: req.user._id,
     orderNumber: order.orderNumber,
     method: paymentMethod,
-    provider: isDemoMode ? 'DEMO_SIMULATION' : 'GATEWAY',
+    provider: isCod ? 'COD' : (isDemoMode ? 'MANUAL_CONFIRM' : 'GATEWAY'),
     isDemo: isDemoMode,
     amount: totalAmount,
     status: PAYMENT_STATUS.WAITING_FOR_PAYMENT,
-    externalReference: `${isDemoMode ? 'DEMO-' : ''}${orderNumber}`,
+    externalReference: orderNumber,
     paymentInstructions: {
-      bankName: paymentMethod === PAYMENT_METHODS.BANK_TRANSFER ? setting.bankAccount.bankName : 'QRIS',
+      bankName: paymentMethod === PAYMENT_METHODS.BANK_TRANSFER
+        ? setting.bankAccount.bankName
+        : isCod
+          ? 'Bayar di Tempat (COD)'
+          : 'QRIS',
       accountNumber:
         paymentMethod === PAYMENT_METHODS.BANK_TRANSFER ? setting.bankAccount.accountNumber : '',
       accountHolder:
         paymentMethod === PAYMENT_METHODS.BANK_TRANSFER ? setting.bankAccount.accountHolder : 'NEXORA STORE',
       qrString:
         paymentMethod === PAYMENT_METHODS.QRIS
-          ? `NEXORA-QRIS-DEMO|${orderNumber}|${totalAmount}`
+          ? `NEXORA-QRIS|${orderNumber}|${totalAmount}`
           : '',
       expiresAt,
     },
-    note: isDemoMode
-      ? 'Mode DEMO: Pembayaran gateway belum terhubung secara nyata.'
-      : 'Menunggu konfirmasi payment gateway.',
+    note: isCod
+      ? 'Pembayaran tunai saat pesanan diterima (COD).'
+      : 'Menunggu konfirmasi pembayaran.',
   })
 
   order.payment = payment._id
@@ -185,7 +194,9 @@ export const createOrder = asyncHandler(async (req, res, next) => {
   await createNotification({
     user: req.user._id,
     title: `Pesanan ${orderNumber} Dibuat`,
-    message: `Total Rp ${totalAmount.toLocaleString('id-ID')}. Segera selesaikan pembayaran sebelum 24 jam.`,
+    message: isCod
+      ? `Total Rp ${totalAmount.toLocaleString('id-ID')}. Pembayaran dilakukan saat pesanan tiba (COD).`
+      : `Total Rp ${totalAmount.toLocaleString('id-ID')}. Segera selesaikan pembayaran sebelum 24 jam.`,
     type: 'ORDER',
     link: `/orders/${order._id}`,
   })

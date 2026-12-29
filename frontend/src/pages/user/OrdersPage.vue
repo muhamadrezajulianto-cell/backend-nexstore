@@ -23,7 +23,6 @@
           <div class="flex items-center gap-3">
             <span class="text-sm font-extrabold text-slate-900">{{ order.orderNumber }}</span>
             <span class="text-xs text-slate-400">{{ formatDate(order.createdAt, true) }}</span>
-            <span v-if="order.isDemoOrder" class="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800">DEMO</span>
           </div>
           <span
             class="text-[11px] font-bold px-2.5 py-1 rounded-full border"

@@ -13,7 +13,7 @@ router.post(
   '/',
   [
     body('addressId').isMongoId().withMessage('Pilih alamat pengiriman terlebih dahulu.'),
-    body('paymentMethod').isIn(['BANK_TRANSFER', 'QRIS']).withMessage('Metode pembayaran tidak valid.'),
+    body('paymentMethod').isIn(['BANK_TRANSFER', 'QRIS', 'COD']).withMessage('Metode pembayaran tidak valid.'),
   ],
   validate,
   orderCtrl.createOrder

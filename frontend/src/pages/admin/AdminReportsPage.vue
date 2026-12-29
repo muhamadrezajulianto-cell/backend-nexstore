@@ -107,10 +107,9 @@
             <tr v-for="o in report.orders" :key="o._id" class="hover:bg-slate-50">
               <td class="px-4 py-3 font-bold text-slate-900">
                 {{ o.orderNumber }}
-                <span v-if="o.isDemoOrder" class="ml-1 text-[9px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">DEMO</span>
               </td>
               <td class="px-4 py-3 text-slate-600">{{ o.user?.name || '-' }}</td>
-              <td class="px-4 py-3">{{ o.paymentMethod === 'BANK_TRANSFER' ? 'Transfer Bank' : o.paymentMethod }}</td>
+              <td class="px-4 py-3">{{ o.paymentMethod === 'BANK_TRANSFER' ? 'Transfer Bank' : o.paymentMethod === 'COD' ? 'COD' : o.paymentMethod }}</td>
               <td class="px-4 py-3 font-bold text-brand-600">{{ formatRupiah(o.totalAmount) }}</td>
               <td class="px-4 py-3">
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border" :class="ORDER_STATUS_META[o.status]?.cls">
