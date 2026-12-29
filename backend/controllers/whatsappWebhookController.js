@@ -1,0 +1,195 @@
+import Order from '../models/Order.js'
+import Payment from '../models/Payment.js'
+import Product from '../models/Product.js'
+import { ORDER_STATUS, ORDER_STATUS_LABELS, PAYMENT_STATUS } from '../config/constants.js'
+import { createNotification } from '../services/notificationService.js'
+import { sendWhatsAppMessage, normalizeWaNumber } from '../services/whatsappService.js'
+
+const COMMAND_STATUS_MAP = {
+  '/proses': ORDER_STATUS.PROCESSING,
+  '/process': ORDER_STATUS.PROCESSING,
+  '/dikemas': ORDER_STATUS.PACKED,
+  '/kemas': ORDER_STATUS.PACKED,
+  '/dikirim': ORDER_STATUS.SHIPPED,
+  '/kirim': ORDER_STATUS.SHIPPED,
+  '/selesai': ORDER_STATUS.COMPLETED,
+  '/batal': ORDER_STATUS.CANCELLED,
+  '/batalkan': ORDER_STATUS.CANCELLED,
+}
+
+const HELP_TEXT = [
+  `*Perintah Admin NEXORA STORE:*`,
+  `• /proses [NO_ORDER]`,
+  `• /dikemas [NO_ORDER]`,
+  `• /kirim [NO_ORDER] [NO_RESI]`,
+  `• /selesai [NO_ORDER]`,
+  `• /batal [NO_ORDER] [ALASAN]`,
+  `• /lunas [NO_ORDER]`,
+  `• /cek [NO_ORDER]`,
+  ``,
+  `_Jika NO_ORDER dikosongkan, perintah berlaku untuk pesanan terbaru._`,
+].join('\n')
+
+const findTargetOrder = async (orderNumber) => {
+  if (orderNumber) {
+    return Order.findOne({ orderNumber: orderNumber.toUpperCase() }).populate('payment')
+  }
+  // Fallback to most recent order
+  return Order.findOne().sort({ createdAt: -1 }).populate('payment')
+}
+
+export const handleFonnteWebhook = async (req, res) => {
+  // Always acknowledge Fonnte webhook promptly
+  const senderRaw = req.body?.sender || req.body?.from || ''
+  const messageRaw = String(req.body?.message || req.body?.text || '').trim()
+
+  if (!messageRaw.startsWith('/')) {
+    return res.json({ success: true, ignored: true })
+  }
+
+  // Verify authorized admin WA number
+  const adminWa = normalizeWaNumber(process.env.ADMIN_WA_NUMBER || '')
+  const senderWa = normalizeWaNumber(senderRaw)
+
+  if (!adminWa) {
+    console.warn('[WA Webhook] ADMIN_WA_NUMBER belum diatur.')
+    return res.json({ success: true, ignored: true })
+  }
+
+  if (senderWa !== adminWa) {
+    console.warn(`[WA Webhook] Perintah diabaikan dari nomor bukan admin: ${senderWa}`)
+    return res.json({ success: true, ignored: true })
+  }
+
+  const parts = messageRaw.split(/\s+/)
+  const cmd = parts[0].toLowerCase()
+  const arg1 = parts[1] || ''
+  const restArgs = parts.slice(2).join(' ').trim()
+
+  const isOrderCode = /^NXR-[A-Z0-9-]+$/i.test(arg1)
+  const orderNumber = isOrderCode ? arg1.toUpperCase() : ''
+  const extraText = isOrderCode ? restArgs : parts.slice(1).join(' ').trim()
+
+  const reply = async (text) => {
+    try {
+      await sendWhatsAppMessage({ to: senderWa, message: text })
+    } catch (err) {
+      console.warn('[WA Webhook] Gagal kirim balasan:', err.message)
+    }
+  }
+
+  try {
+    if (cmd === '/help' || cmd === '/menu') {
+      await reply(HELP_TEXT)
+      return res.json({ success: true })
+    }
+
+    const order = await findTargetOrder(orderNumber)
+    if (!order) {
+      await reply(`Pesanan ${orderNumber || 'terbaru'} tidak ditemukan.`)
+      return res.json({ success: true })
+    }
+
+    if (cmd === '/cek' || cmd === '/status') {
+      const statusText = ORDER_STATUS_LABELS[order.status] || order.status
+      const payText = order.payment?.status || '-'
+      await reply(
+        [
+          `*Status Pesanan ${order.orderNumber}*`,
+          `Status: *${statusText}*`,
+          `Pembayaran: *${payText}*`,
+          `Total: Rp ${Number(order.totalAmount || 0).toLocaleString('id-ID')}`,
+          order.trackingNumber ? `Resi: ${order.trackingNumber}` : '',
+        ]
+          .filter(Boolean)
+          .join('\n')
+      )
+      return res.json({ success: true })
+    }
+
+    if (cmd === '/lunas' || cmd === '/paid') {
+      if (order.payment) {
+        await Payment.findByIdAndUpdate(order.payment._id, {
+          status: PAYMENT_STATUS.PAID,
+          paidAt: new Date(),
+          note: 'Pembayaran dikonfirmasi admin via WhatsApp.',
+        })
+      }
+      if (order.status === ORDER_STATUS.WAITING_PAYMENT) {
+        order.status = ORDER_STATUS.PROCESSING
+        order.statusHistory.push({
+          status: ORDER_STATUS.PROCESSING,
+          note: 'Pembayaran dikonfirmasi admin via WhatsApp. Pesanan mulai diproses.',
+        })
+        await order.save()
+        await createNotification({
+          user: order.user,
+          title: `Pesanan ${order.orderNumber} — Diproses`,
+          message: 'Pembayaran Anda telah dikonfirmasi. Pesanan kini sedang diproses.',
+          type: 'PAYMENT',
+          link: `/orders/${order._id}`,
+        })
+      }
+      await reply(`✅ Pembayaran pesanan *${order.orderNumber}* ditandai *PAID* dan status pesanan *${ORDER_STATUS_LABELS[order.status]}*.`)
+      return res.json({ success: true })
+    }
+
+    const targetStatus = COMMAND_STATUS_MAP[cmd]
+    if (!targetStatus) {
+      await reply(`Perintah "${cmd}" tidak dikenali.\n\n${HELP_TEXT}`)
+      return res.json({ success: true })
+    }
+
+    const prevStatus = order.status
+    order.status = targetStatus
+
+    let note = `Status diperbarui menjadi ${ORDER_STATUS_LABELS[targetStatus]} oleh Admin via WhatsApp.`
+    if (targetStatus === ORDER_STATUS.SHIPPED && extraText) {
+      order.trackingNumber = extraText
+      note = `Pesanan telah dikirim dengan nomor resi: ${extraText}`
+    } else if (targetStatus === ORDER_STATUS.CANCELLED && extraText) {
+      note = `Pesanan dibatalkan: ${extraText}`
+    }
+
+    order.statusHistory.push({
+      status: targetStatus,
+      note,
+    })
+    await order.save()
+
+    // Restore stock when cancelled
+    if (targetStatus === ORDER_STATUS.CANCELLED && prevStatus !== ORDER_STATUS.CANCELLED) {
+      for (const item of order.items) {
+        await Product.findByIdAndUpdate(item.product, {
+          $inc: { stock: item.quantity, soldCount: -item.quantity },
+        })
+      }
+      if (order.payment) {
+        await Payment.findByIdAndUpdate(order.payment._id, {
+          status: PAYMENT_STATUS.EXPIRED,
+          note: 'Pesanan dibatalkan oleh admin via WhatsApp.',
+        })
+      }
+    }
+
+    await createNotification({
+      user: order.user,
+      title: `Pesanan ${order.orderNumber} — ${ORDER_STATUS_LABELS[targetStatus]}`,
+      message: note,
+      type: 'ORDER',
+      link: `/orders/${order._id}`,
+    })
+
+    const extraReply =
+      targetStatus === ORDER_STATUS.SHIPPED && order.trackingNumber
+        ? `\nResi: *${order.trackingNumber}*`
+        : ''
+    await reply(
+      `✅ Pesanan *${order.orderNumber}* berhasil diubah menjadi *${ORDER_STATUS_LABELS[targetStatus]}*.${extraReply}`
+    )
+    return res.json({ success: true })
+  } catch (err) {
+    console.error('[WA Webhook] Error:', err.message)
+    return res.json({ success: false, message: err.message })
+  }
+}

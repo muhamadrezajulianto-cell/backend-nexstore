@@ -2,7 +2,7 @@ const isWhatsAppConfigured = () => {
   return Boolean(process.env.FONNTE_TOKEN && process.env.ADMIN_WA_NUMBER)
 }
 
-const normalizeWaNumber = (raw = '') => {
+export const normalizeWaNumber = (raw = '') => {
   let num = String(raw).replace(/[^\d]/g, '')
   if (num.startsWith('0')) {
     num = '62' + num.slice(1)
@@ -76,6 +76,13 @@ export const notifyAdminNewOrder = async (order, buyer = null) => {
       `Ongkir: ${order.shippingCost === 0 ? 'GRATIS' : 'Rp ' + Number(order.shippingCost).toLocaleString('id-ID')}`,
       `*Total: Rp ${Number(order.totalAmount || 0).toLocaleString('id-ID')}*`,
       order.note ? `\nCatatan: ${order.note}` : '',
+      ``,
+      `_Balas cepat:_`,
+      `/proses ${order.orderNumber}`,
+      `/dikemas ${order.orderNumber}`,
+      `/kirim ${order.orderNumber} [RESI]`,
+      `/selesai ${order.orderNumber}`,
+      `/batal ${order.orderNumber}`,
     ]
       .filter((line) => line !== undefined)
       .join('\n')

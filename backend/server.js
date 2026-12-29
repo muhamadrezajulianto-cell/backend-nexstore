@@ -22,6 +22,7 @@ import paymentRoutes from './routes/paymentRoutes.js'
 import reviewRoutes from './routes/reviewRoutes.js'
 import bannerRoutes from './routes/bannerRoutes.js'
 import adminRoutes from './routes/adminRoutes.js'
+import webhookRoutes from './routes/webhookRoutes.js'
 
 dotenv.config()
 
@@ -105,6 +106,7 @@ app.use('/api/payments', paymentRoutes)
 app.use('/api/reviews', reviewRoutes)
 app.use('/api/banners', bannerRoutes)
 app.use('/api/admin', adminRoutes)
+app.use('/api/webhooks', webhookRoutes)
 
 // Error Handling
 app.use(notFoundHandler)
