@@ -1,0 +1,53 @@
+export const ROLES = {
+  USER: 'USER',
+  ADMIN: 'ADMIN',
+  STAFF: 'STAFF',
+}
+
+export const STAFF_PERMISSIONS = {
+  CREATE_PRODUCT: 'products:create',
+  EDIT_PRODUCT: 'products:edit',
+  DELETE_PRODUCT: 'products:delete',
+  MANAGE_STOCK: 'products:stock',
+  MANAGE_CATEGORIES: 'categories:manage',
+  VIEW_OWN_PRODUCTS: 'products:view_own',
+}
+
+export const DEFAULT_STAFF_PERMISSIONS = [
+  STAFF_PERMISSIONS.CREATE_PRODUCT,
+  STAFF_PERMISSIONS.EDIT_PRODUCT,
+  STAFF_PERMISSIONS.MANAGE_STOCK,
+  STAFF_PERMISSIONS.VIEW_OWN_PRODUCTS,
+]
+
+export const ORDER_STATUS = {
+  WAITING_PAYMENT: 'WAITING_PAYMENT',
+  PROCESSING: 'PROCESSING',
+  PACKED: 'PACKED',
+  SHIPPED: 'SHIPPED',
+  COMPLETED: 'COMPLETED',
+  CANCELLED: 'CANCELLED',
+}
+
+export const ORDER_STATUS_LABELS = {
+  WAITING_PAYMENT: 'Menunggu Pembayaran',
+  PROCESSING: 'Diproses',
+  PACKED: 'Dikemas',
+  SHIPPED: 'Dikirim',
+  COMPLETED: 'Selesai',
+  CANCELLED: 'Dibatalkan',
+}
+
+export const PAYMENT_STATUS = {
+  PENDING: 'PENDING',
+  WAITING_FOR_PAYMENT: 'WAITING_FOR_PAYMENT',
+  PAID: 'PAID',
+  FAILED: 'FAILED',
+  EXPIRED: 'EXPIRED',
+  REFUNDED: 'REFUNDED',
+}
+
+export const PAYMENT_METHODS = {
+  BANK_TRANSFER: 'BANK_TRANSFER',
+  QRIS: 'QRIS',
+}
