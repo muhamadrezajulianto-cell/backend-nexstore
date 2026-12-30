@@ -68,6 +68,21 @@ export const handleFonnteWebhook = async (req, res) => {
   )
 
   if (!messageRaw.startsWith('/')) {
+    if (messageRaw.toLowerCase() === 'non-text message') {
+      const adminWaCheck = normalizeWaNumber(process.env.ADMIN_WA_NUMBER || '')
+      const senderWaCheck = normalizeWaNumber(senderRaw)
+      if (adminWaCheck && senderWaCheck === adminWaCheck) {
+        try {
+          const clientUrl = (process.env.CLIENT_URL || 'https://nexstore-bice.vercel.app').split(',')[0].trim().replace(/\/$/, '')
+          await sendWhatsAppMessage({
+            to: senderWaCheck,
+            message: `ℹ️ Paket Fonnte saat ini tidak meneruskan file gambar/caption ke server.\n\nSilakan upload foto bukti pengiriman lewat tombol *Bukti* di Panel Admin:\n${clientUrl}/admin/orders`,
+          })
+        } catch (err) {
+          console.warn('[WA Webhook] Gagal kirim info non-text:', err.message)
+        }
+      }
+    }
     return res.json({ success: true, ignored: true })
   }
 

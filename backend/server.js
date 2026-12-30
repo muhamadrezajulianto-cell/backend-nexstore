@@ -32,9 +32,7 @@ const __dirname = path.dirname(__filename)
 const app = express()
 
 // Trust proxy for Render / reverse proxies (required for rate-limit & secure cookies)
-if (process.env.NODE_ENV === 'production') {
-  app.set('trust proxy', 1)
-}
+app.set('trust proxy', 1)
 
 // Security Headers
 app.use(
