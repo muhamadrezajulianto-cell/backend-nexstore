@@ -24,30 +24,46 @@ const COMMAND_STATUS_MAP = {
 }
 
 const HELP_TEXT = [
-  `*PERINTAH BOT ADMIN — NEXORA STORE*`,
+  `╔══════════════════════════╗`,
+  `   *BOT ADMIN NEXORA STORE*`,
+  `╚══════════════════════════╝`,
   ``,
-  `1. */proses [NO_ORDER]*`,
-  `   Ubah status ke *Diproses*`,
-  `2. */dikemas [NO_ORDER]*`,
-  `   Ubah status ke *Dikemas*`,
-  `3. */kirim [NO_ORDER] [NO_RESI]*`,
-  `   Ubah status ke *Dikirim* (+ simpan resi)`,
-  `4. */selesai [NO_ORDER]*`,
-  `   Selesaikan pesanan (tahap yg terlewat otomatis tercatat)`,
-  `5. */batal [NO_ORDER] [ALASAN]*`,
-  `   Batalkan pesanan & kembalikan stok otomatis`,
-  `6. */lunas [NO_ORDER]*`,
-  `   Tandai pembayaran *PAID* & mulai proses`,
-  `7. */foto [NO_ORDER] [CATATAN]*`,
-  `   Kirim *sambil lampirkan foto* bukti pengiriman.`,
-  `   _(Catatan kosong otomatis: "${DEFAULT_PROOF_NOTE}")_`,
-  `8. */cek [NO_ORDER]*`,
-  `   Cek status & resi pesanan`,
-  `9. */help*`,
-  `   Tampilkan daftar perintah ini`,
+  `*📋 DAFTAR & REKAP PESANAN*`,
+  `1. */list* — Ringkasan semua (dipisah rapi)`,
+  `2. */belum* — Pesanan belum diproses`,
+  `3. */aktif* — Pesanan masih berjalan`,
+  `4. */riwayat* — Pesanan sudah selesai`,
+  `5. */cek [NO_ORDER]* — Detail 1 pesanan`,
   ``,
-  `_Tips: Jika NO_ORDER dikosongkan, perintah otomatis berlaku untuk pesanan terbaru._`,
+  `*⚙️ UPDATE STATUS PESANAN*`,
+  `6. */proses [NO_ORDER]* — Diproses`,
+  `7. */dikemas [NO_ORDER]* — Dikemas`,
+  `8. */kirim [NO_ORDER] [NO_RESI]* — Dikirim`,
+  `9. */selesai [NO_ORDER]* — Selesai`,
+  `10. */batal [NO_ORDER] [ALASAN]* — Batal & retur stok`,
+  `11. */lunas [NO_ORDER]* — Tandai PAID`,
+  `12. */foto [NO_ORDER] [CATATAN]* — Bukti foto`,
+  ``,
+  `_Tips: Kosongkan NO_ORDER untuk otomatis memilih pesanan terbaru._`,
 ].join('\n')
+
+const shortPaymentLabel = (method) => {
+  if (method === 'BANK_TRANSFER') return 'Transfer'
+  if (method === 'COD') return 'COD'
+  return method || '-'
+}
+
+const formatOrderLine = (o, idx) => {
+  const buyer = o.user?.name || o.shippingAddress?.recipientName || 'Pembeli'
+  const total = 'Rp ' + Number(o.totalAmount || 0).toLocaleString('id-ID')
+  const status = ORDER_STATUS_LABELS[o.status] || o.status
+  const dateStr = new Date(o.createdAt).toLocaleDateString('id-ID', { day: '2-digit', month: 'short' })
+  return [
+    `${idx + 1}. *${o.orderNumber}*`,
+    `   ${buyer} • ${total} • ${shortPaymentLabel(o.paymentMethod)}`,
+    `   Status: *${status}* (${dateStr})`,
+  ].join('\n')
+}
 
 const findTargetOrder = async (orderNumber) => {
   if (orderNumber) {
@@ -120,6 +136,118 @@ export const handleFonnteWebhook = async (req, res) => {
   try {
     if (cmd === '/help' || cmd === '/menu') {
       await reply(HELP_TEXT)
+      return res.json({ success: true })
+    }
+
+    // ===== NEATLY SEPARATED ORDER LIST COMMANDS =====
+    if (['/list', '/pesanan', '/rekap'].includes(cmd)) {
+      const [waitingOrders, inProgressOrders, completedOrders, totalCount] = await Promise.all([
+        Order.find({ status: { $in: [ORDER_STATUS.WAITING_PAYMENT, ORDER_STATUS.PROCESSING] } })
+          .populate('user', 'name')
+          .sort({ createdAt: -1 })
+          .limit(5),
+        Order.find({ status: { $in: [ORDER_STATUS.PACKED, ORDER_STATUS.SHIPPED] } })
+          .populate('user', 'name')
+          .sort({ createdAt: -1 })
+          .limit(5),
+        Order.find({ status: ORDER_STATUS.COMPLETED })
+          .populate('user', 'name')
+          .sort({ createdAt: -1 })
+          .limit(5),
+        Order.countDocuments(),
+      ])
+
+      const [waitingTotal, inProgressTotal, completedTotal, cancelledTotal] = await Promise.all([
+        Order.countDocuments({ status: { $in: [ORDER_STATUS.WAITING_PAYMENT, ORDER_STATUS.PROCESSING] } }),
+        Order.countDocuments({ status: { $in: [ORDER_STATUS.PACKED, ORDER_STATUS.SHIPPED] } }),
+        Order.countDocuments({ status: ORDER_STATUS.COMPLETED }),
+        Order.countDocuments({ status: ORDER_STATUS.CANCELLED }),
+      ])
+
+      const sections = [
+        `*REKAP PESANAN — NEXORA STORE*`,
+        `Total: *${totalCount}* | Batal: *${cancelledTotal}*`,
+        `━━━━━━━━━━━━━━━━━━━━`,
+        ``,
+        `⏳ *BELUM DIPROSES (${waitingTotal})*`,
+        waitingOrders.length > 0
+          ? waitingOrders.map(formatOrderLine).join('\n\n')
+          : '_Tidak ada pesanan menunggu._',
+        ``,
+        `📦 *SEDANG DIKEMAS / DIKIRIM (${inProgressTotal})*`,
+        inProgressOrders.length > 0
+          ? inProgressOrders.map(formatOrderLine).join('\n\n')
+          : '_Tidak ada pesanan yang sedang berjalan._',
+        ``,
+        `✅ *SUDAH SELESAI (${completedTotal})*`,
+        completedOrders.length > 0
+          ? completedOrders.map(formatOrderLine).join('\n\n')
+          : '_Belum ada pesanan selesai._',
+        ``,
+        `━━━━━━━━━━━━━━━━━━━━`,
+        `_Lihat lebih lengkap:_`,
+        `*/belum*  •  */aktif*  •  */riwayat*`,
+      ]
+      await reply(sections.join('\n'))
+      return res.json({ success: true })
+    }
+
+    if (['/belum', '/baru', '/pending'].includes(cmd)) {
+      const filter = { status: { $in: [ORDER_STATUS.WAITING_PAYMENT, ORDER_STATUS.PROCESSING] } }
+      const [orders, total] = await Promise.all([
+        Order.find(filter).populate('user', 'name').sort({ createdAt: -1 }).limit(15),
+        Order.countDocuments(filter),
+      ])
+      const lines = [
+        `⏳ *PESANAN BELUM DIPROSES (${total})*`,
+        `━━━━━━━━━━━━━━━━━━━━`,
+        orders.length > 0 ? orders.map(formatOrderLine).join('\n\n') : '_Tidak ada pesanan menunggu saat ini._',
+        ``,
+        orders.length > 0 ? `_Ketik:_ */dikemas NXR-...* _atau_ */selesai NXR-...*` : '',
+      ].filter((l) => l !== '')
+      await reply(lines.join('\n'))
+      return res.json({ success: true })
+    }
+
+    if (['/aktif', '/jalan', '/berjalan'].includes(cmd)) {
+      const filter = {
+        status: {
+          $in: [
+            ORDER_STATUS.WAITING_PAYMENT,
+            ORDER_STATUS.PROCESSING,
+            ORDER_STATUS.PACKED,
+            ORDER_STATUS.SHIPPED,
+          ],
+        },
+      }
+      const [orders, total] = await Promise.all([
+        Order.find(filter).populate('user', 'name').sort({ createdAt: -1 }).limit(15),
+        Order.countDocuments(filter),
+      ])
+      const lines = [
+        `📦 *PESANAN MASIH BERJALAN (${total})*`,
+        `━━━━━━━━━━━━━━━━━━━━`,
+        orders.length > 0 ? orders.map(formatOrderLine).join('\n\n') : '_Semua pesanan sudah selesai!_',
+        ``,
+        orders.length > 0 ? `_Ketik:_ */kirim NXR-... RESI* _atau_ */selesai NXR-...*` : '',
+      ].filter((l) => l !== '')
+      await reply(lines.join('\n'))
+      return res.json({ success: true })
+    }
+
+    if (['/riwayat', '/arsip'].includes(cmd)) {
+      const filter = { status: ORDER_STATUS.COMPLETED }
+      const [orders, total] = await Promise.all([
+        Order.find(filter).populate('user', 'name').sort({ createdAt: -1 }).limit(15),
+        Order.countDocuments(filter),
+      ])
+      const lines = [
+        `✅ *PESANAN SUDAH SELESAI (${total})*`,
+        `━━━━━━━━━━━━━━━━━━━━`,
+        orders.length > 0 ? orders.map(formatOrderLine).join('\n\n') : '_Belum ada pesanan yang selesai._',
+        total > 15 ? `\n_Menampilkan 15 dari ${total} pesanan terbaru._` : '',
+      ].filter(Boolean)
+      await reply(lines.join('\n'))
       return res.json({ success: true })
     }
 
