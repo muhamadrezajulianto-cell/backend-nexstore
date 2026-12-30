@@ -7,6 +7,9 @@ import { ROLES } from '../config/constants.js'
 
 const router = Router()
 
+// Public order tracking endpoint (privacy-safe)
+router.get('/track/:orderNumber', orderCtrl.trackOrderByNumber)
+
 router.use(protect)
 
 router.post(

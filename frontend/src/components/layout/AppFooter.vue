@@ -28,6 +28,7 @@
           <h4 class="text-sm font-bold text-slate-900 mb-3">Akun & Bantuan</h4>
           <ul class="space-y-2 text-sm text-slate-500">
             <li><router-link to="/orders" class="hover:text-brand-600">Riwayat Pesanan</router-link></li>
+            <li><router-link to="/track" class="hover:text-brand-600">Lacak Pesanan</router-link></li>
             <li><router-link to="/wishlist" class="hover:text-brand-600">Wishlist Saya</router-link></li>
             <li><router-link to="/profile" class="hover:text-brand-600">Profil Pengguna</router-link></li>
             <li><router-link to="/settings" class="hover:text-brand-600">Pengaturan Akun</router-link></li>

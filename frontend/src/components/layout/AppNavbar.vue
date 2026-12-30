@@ -9,6 +9,9 @@
           <router-link to="/products?discounted=true" class="hover:underline">Promo Spesial Hari Ini</router-link>
         </div>
         <div class="flex items-center gap-4">
+          <router-link to="/track" class="font-semibold hover:underline flex items-center gap-1">
+            <Truck class="w-3 h-3" /> Lacak Pesanan
+          </router-link>
           <router-link v-if="authStore.isAdmin" to="/admin" class="font-semibold hover:underline flex items-center gap-1">
             <LayoutDashboard class="w-3 h-3" /> Dashboard Admin
           </router-link>
@@ -129,6 +132,9 @@
               <router-link to="/orders" class="menu-item">
                 <Package class="w-4 h-4" /> Pesanan Saya
               </router-link>
+              <router-link to="/track" class="menu-item">
+                <Truck class="w-4 h-4" /> Lacak Pesanan
+              </router-link>
               <router-link to="/wishlist" class="menu-item">
                 <Heart class="w-4 h-4" /> Wishlist
               </router-link>
@@ -191,6 +197,7 @@ import {
   ChevronDown,
   LayoutDashboard,
   Package,
+  Truck,
   User,
   Settings,
   LogOut,

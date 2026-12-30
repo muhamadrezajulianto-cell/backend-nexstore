@@ -50,7 +50,10 @@
           </div>
         </div>
 
-        <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+        <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-end gap-2">
+          <router-link :to="`/track/${order.orderNumber}`" class="btn-secondary !py-2 !px-4 text-xs">
+            Lacak Pesanan
+          </router-link>
           <router-link
             v-if="order.status === 'COMPLETED'"
             :to="`/orders/${order._id}`"

@@ -214,6 +214,55 @@ export const createOrder = asyncHandler(async (req, res, next) => {
   })
 })
 
+// Public: track order by orderNumber (privacy-safe fields only)
+export const trackOrderByNumber = asyncHandler(async (req, res, next) => {
+  const orderNumber = String(req.params.orderNumber || '').trim().toUpperCase()
+  if (!orderNumber) {
+    return next(new AppError('Nomor pesanan wajib diisi.', 400))
+  }
+
+  const order = await Order.findOne({ orderNumber })
+    .populate('payment', 'status method paidAt')
+    .select('orderNumber status statusHistory shippingCourier trackingNumber shippingAddress.city shippingAddress.province paymentMethod items totalAmount subtotal shippingCost createdAt updatedAt payment')
+
+  if (!order) {
+    return next(new AppError(`Pesanan dengan nomor "${orderNumber}" tidak ditemukan.`, 404))
+  }
+
+  res.json({
+    success: true,
+    data: {
+      tracking: {
+        orderNumber: order.orderNumber,
+        status: order.status,
+        statusHistory: (order.statusHistory || []).map((h) => ({
+          status: h.status,
+          note: h.note,
+          updatedAt: h.updatedAt,
+        })),
+        shippingCourier: order.shippingCourier,
+        trackingNumber: order.trackingNumber || '',
+        destinationCity: order.shippingAddress?.city || '-',
+        destinationProvince: order.shippingAddress?.province || '-',
+        paymentMethod: order.paymentMethod,
+        paymentStatus: order.payment?.status || '-',
+        items: (order.items || []).map((i) => ({
+          name: i.name,
+          image: i.image,
+          quantity: i.quantity,
+          price: i.price,
+          subtotal: i.subtotal,
+        })),
+        subtotal: order.subtotal,
+        shippingCost: order.shippingCost,
+        totalAmount: order.totalAmount,
+        createdAt: order.createdAt,
+        updatedAt: order.updatedAt,
+      },
+    },
+  })
+})
+
 export const getMyOrders = asyncHandler(async (req, res) => {
   const filter = { user: req.user._id }
   if (req.query.status && Object.values(ORDER_STATUS).includes(req.query.status)) {

@@ -17,12 +17,20 @@
               </div>
               <p class="text-xs text-slate-500 mt-1">Dibuat pada {{ formatDate(order.createdAt, true) }}</p>
             </div>
-            <span
-              class="text-xs font-bold px-3 py-1.5 rounded-full border"
-              :class="ORDER_STATUS_META[order.status]?.cls"
-            >
-              {{ ORDER_STATUS_META[order.status]?.label || order.status }}
-            </span>
+            <div class="flex items-center gap-2">
+              <router-link
+                :to="`/track/${order.orderNumber}`"
+                class="btn-outline-brand !py-1.5 !px-3 text-xs"
+              >
+                <Truck class="w-3.5 h-3.5" /> Lacak Pesanan
+              </router-link>
+              <span
+                class="text-xs font-bold px-3 py-1.5 rounded-full border"
+                :class="ORDER_STATUS_META[order.status]?.cls"
+              >
+                {{ ORDER_STATUS_META[order.status]?.label || order.status }}
+              </span>
+            </div>
           </div>
 
           <div v-if="order.trackingNumber" class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs flex items-center justify-between">
@@ -257,7 +265,7 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
-import { ArrowLeft, Star } from 'lucide-vue-next'
+import { ArrowLeft, Star, Truck } from 'lucide-vue-next'
 import api from '@/services/api'
 import { useToastStore } from '@/stores/toast'
 import {
