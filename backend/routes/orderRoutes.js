@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { body } from 'express-validator'
 import * as orderCtrl from '../controllers/orderController.js'
 import { protect, authorize } from '../middleware/auth.js'
+import { upload } from '../middleware/upload.js'
 import { validate } from '../middleware/validate.js'
 import { ROLES } from '../config/constants.js'
 
@@ -29,5 +30,6 @@ router.get('/:id', orderCtrl.getOrderById)
 router.post('/:id/cancel', orderCtrl.cancelOrder)
 router.post('/:id/complete', orderCtrl.confirmOrderReceived)
 router.patch('/:id/status', authorize(ROLES.ADMIN), orderCtrl.updateOrderStatus)
+router.post('/:id/proof', authorize(ROLES.ADMIN), upload.single('image'), orderCtrl.uploadDeliveryProof)
 
 export default router

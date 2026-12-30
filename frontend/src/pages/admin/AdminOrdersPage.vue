@@ -113,10 +113,17 @@
                 </span>
               </td>
               <td class="px-4 py-3 text-slate-500">{{ formatDate(o.createdAt, true) }}</td>
-              <td class="px-4 py-3 text-right">
+              <td class="px-4 py-3 text-right space-x-1.5 whitespace-nowrap">
+                <button
+                  @click="openProofModal(o)"
+                  class="px-2.5 py-1.5 rounded-lg bg-sky-50 text-sky-700 font-semibold hover:bg-sky-100"
+                  :title="o.deliveryProof?.url ? 'Lihat / ganti bukti pengiriman' : 'Upload bukti pengiriman'"
+                >
+                  {{ o.deliveryProof?.url ? 'Bukti ✓' : 'Bukti' }}
+                </button>
                 <span
                   v-if="o.status === 'COMPLETED' || o.status === 'CANCELLED'"
-                  class="text-[11px] font-semibold text-slate-400"
+                  class="text-[11px] font-semibold text-slate-400 pl-1"
                 >
                   Final
                 </span>
@@ -164,6 +171,43 @@
         </div>
       </div>
     </teleport>
+    <teleport to="body">
+      <div v-if="proofOrder" class="fixed inset-0 z-[85] flex items-center justify-center p-4 bg-slate-900/50">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+          <h3 class="text-lg font-extrabold text-slate-900">Bukti Pengiriman — {{ proofOrder.orderNumber }}</h3>
+
+          <div v-if="proofOrder.deliveryProof?.url" class="rounded-xl overflow-hidden border border-slate-200 bg-slate-50">
+            <img :src="resolveImageUrl(proofOrder.deliveryProof.url)" class="w-full max-h-60 object-contain" />
+            <p v-if="proofOrder.deliveryProof.note" class="px-3 py-2 text-xs text-slate-600 border-t border-slate-200">
+              {{ proofOrder.deliveryProof.note }}
+            </p>
+          </div>
+
+          <form @submit.prevent="uploadProof" class="space-y-3.5">
+            <div>
+              <label class="label-field">{{ proofOrder.deliveryProof?.url ? 'Ganti Foto Bukti Pengiriman' : 'Upload Foto Bukti Pengiriman' }}</label>
+              <input
+                type="file"
+                accept="image/*"
+                required
+                @change="(e) => proofFile = e.target.files?.[0] || null"
+                class="text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-brand-50 file:text-brand-700 file:font-semibold"
+              />
+            </div>
+            <div>
+              <label class="label-field">Catatan (opsional)</label>
+              <input v-model="proofNote" placeholder="Contoh: Diterima oleh yang bersangkutan" class="input-field" />
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" @click="proofOrder = null" class="btn-secondary">Tutup</button>
+              <button type="submit" :disabled="uploadingProof || !proofFile" class="btn-primary">
+                {{ uploadingProof ? 'Mengunggah...' : 'Simpan Bukti' }}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </teleport>
   </div>
 </template>
 
@@ -172,7 +216,7 @@ import { ref, reactive, onMounted } from 'vue'
 import { Download, Loader2 } from 'lucide-vue-next'
 import api from '@/services/api'
 import { useToastStore } from '@/stores/toast'
-import { formatRupiah, formatDate, ORDER_STATUS_META, PAYMENT_STATUS_META, getApiError } from '@/composables/useFormat'
+import { formatRupiah, formatDate, resolveImageUrl, ORDER_STATUS_META, PAYMENT_STATUS_META, getApiError } from '@/composables/useFormat'
 
 const toast = useToastStore()
 const now = new Date()
@@ -194,6 +238,10 @@ const yearOptions = Array.from({ length: 6 }, (_, i) => currentYear - i)
 
 const activeOrder = ref(null)
 const editForm = reactive({ status: '', trackingNumber: '', note: '' })
+const proofOrder = ref(null)
+const proofFile = ref(null)
+const proofNote = ref('')
+const uploadingProof = ref(false)
 
 const buildParams = () => {
   const params = { period: period.value }
@@ -265,6 +313,30 @@ const updateStatus = async () => {
     await fetchOrders()
   } catch (err) {
     toast.error(getApiError(err))
+  }
+}
+
+const openProofModal = (o) => {
+  proofOrder.value = o
+  proofFile.value = null
+  proofNote.value = o.deliveryProof?.note || ''
+}
+
+const uploadProof = async () => {
+  if (!proofFile.value) return
+  uploadingProof.value = true
+  try {
+    const fd = new FormData()
+    fd.append('image', proofFile.value)
+    if (proofNote.value) fd.append('note', proofNote.value)
+    const { data } = await api.post(`/orders/${proofOrder.value._id}/proof`, fd)
+    toast.success(data.message || 'Bukti pengiriman berhasil diunggah!')
+    proofOrder.value = null
+    await fetchOrders()
+  } catch (err) {
+    toast.error(getApiError(err))
+  } finally {
+    uploadingProof.value = false
   }
 }
 

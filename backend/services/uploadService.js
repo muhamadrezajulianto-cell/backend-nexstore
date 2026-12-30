@@ -36,6 +36,27 @@ export const uploadImageFile = async (file, folder = 'nexora-store/products') =>
   }
 }
 
+export const uploadImageFromUrl = async (imageUrl, folder = 'nexora-store/proofs') => {
+  if (!imageUrl) return null
+
+  if (isCloudinaryConfigured()) {
+    const result = await cloudinary.uploader.upload(imageUrl, {
+      folder,
+      resource_type: 'image',
+      transformation: [{ quality: 'auto', fetch_format: 'auto' }],
+    })
+    return {
+      url: result.secure_url,
+      publicId: result.public_id,
+    }
+  }
+
+  return {
+    url: imageUrl,
+    publicId: '',
+  }
+}
+
 export const deleteImageFile = async (publicId) => {
   if (!publicId) return
   if (publicId.startsWith('local:')) {

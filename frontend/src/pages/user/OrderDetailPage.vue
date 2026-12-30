@@ -49,6 +49,14 @@
                 ></span>
                 <p class="text-xs font-bold text-slate-800">{{ ORDER_STATUS_META[h.status]?.label || h.status }}</p>
                 <p class="text-xs text-slate-500">{{ h.note }}</p>
+                <button
+                  v-if="idx === order.statusHistory.length - 1 && order.deliveryProof?.url"
+                  type="button"
+                  @click="showProofModal = true"
+                  class="mt-1.5 inline-flex items-center gap-1 text-xs font-bold text-sky-600 hover:text-sky-700 hover:underline"
+                >
+                  <ImageIcon class="w-3.5 h-3.5" /> Lihat Bukti Pengiriman
+                </button>
                 <p class="text-[11px] text-slate-400 mt-0.5">{{ formatDate(h.updatedAt, true) }}</p>
               </li>
             </ol>
@@ -259,13 +267,43 @@
     </div>
 
     <EmptyState v-else title="Pesanan tidak ditemukan" description="Periksa kembali tautan pesanan Anda." />
+
+    <!-- Proof Lightbox Modal -->
+    <teleport to="body">
+      <div
+        v-if="showProofModal && order?.deliveryProof?.url"
+        @click.self="showProofModal = false"
+        class="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-slate-900/75 backdrop-blur-[2px]"
+      >
+        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-extrabold text-slate-900">Bukti Pengiriman</h3>
+              <p class="text-[11px] text-slate-400">{{ order.orderNumber }}</p>
+            </div>
+            <button @click="showProofModal = false" class="text-slate-400 hover:text-slate-700">
+              <X class="w-5 h-5" />
+            </button>
+          </div>
+          <div class="bg-slate-950 flex items-center justify-center">
+            <img :src="resolveImageUrl(order.deliveryProof.url)" alt="Bukti Pengiriman" class="max-h-[70vh] w-full object-contain" />
+          </div>
+          <div v-if="order.deliveryProof.note || order.deliveryProof.uploadedAt" class="px-5 py-3 text-xs text-slate-600 bg-slate-50">
+            <p v-if="order.deliveryProof.note" class="font-medium text-slate-800">{{ order.deliveryProof.note }}</p>
+            <p v-if="order.deliveryProof.uploadedAt" class="text-[11px] text-slate-400 mt-0.5">
+              Diunggah pada {{ formatDate(order.deliveryProof.uploadedAt, true) }}
+            </p>
+          </div>
+        </div>
+      </div>
+    </teleport>
   </div>
 </template>
 
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
-import { ArrowLeft, Star, Truck } from 'lucide-vue-next'
+import { ArrowLeft, Star, Truck, Image as ImageIcon, X } from 'lucide-vue-next'
 import api from '@/services/api'
 import { useToastStore } from '@/stores/toast'
 import {
@@ -283,6 +321,7 @@ const toast = useToastStore()
 const loading = ref(true)
 const order = ref(null)
 const acting = ref(false)
+const showProofModal = ref(false)
 const reviewedMap = reactive({})
 const activeReviewId = ref(null)
 const submittingReview = ref(false)

@@ -125,8 +125,18 @@
               class="absolute -left-[7px] top-1 w-3 h-3 rounded-full border-2 border-white"
               :class="idx === 0 ? 'bg-brand-500 ring-2 ring-brand-200' : 'bg-slate-400'"
             ></span>
-            <p class="text-xs font-bold text-slate-900">{{ ORDER_STATUS_META[h.status]?.label || h.status }}</p>
+            <p class="text-xs font-bold" :class="idx === 0 ? 'text-emerald-700' : 'text-slate-900'">
+              {{ ORDER_STATUS_META[h.status]?.label || h.status }}
+            </p>
             <p class="text-xs text-slate-600 mt-0.5">{{ h.note }}</p>
+            <button
+              v-if="idx === 0 && tracking.deliveryProof?.url"
+              type="button"
+              @click="showProofModal = true"
+              class="mt-1.5 inline-flex items-center gap-1 text-xs font-bold text-sky-600 hover:text-sky-700 hover:underline"
+            >
+              <ImageIcon class="w-3.5 h-3.5" /> Lihat Bukti Pengiriman
+            </button>
             <p class="text-[11px] text-slate-400 mt-0.5">{{ formatDate(h.updatedAt, true) }}</p>
           </li>
         </ol>
@@ -156,6 +166,39 @@
         </div>
       </div>
     </div>
+    <!-- Proof Lightbox Modal -->
+    <teleport to="body">
+      <div
+        v-if="showProofModal && tracking?.deliveryProof?.url"
+        @click.self="showProofModal = false"
+        class="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-slate-900/75 backdrop-blur-[2px]"
+      >
+        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-extrabold text-slate-900">Bukti Pengiriman</h3>
+              <p class="text-[11px] text-slate-400">{{ tracking.orderNumber }}</p>
+            </div>
+            <button @click="showProofModal = false" class="text-slate-400 hover:text-slate-700">
+              <X class="w-5 h-5" />
+            </button>
+          </div>
+          <div class="bg-slate-950 flex items-center justify-center">
+            <img
+              :src="resolveImageUrl(tracking.deliveryProof.url)"
+              alt="Bukti Pengiriman"
+              class="max-h-[70vh] w-full object-contain"
+            />
+          </div>
+          <div v-if="tracking.deliveryProof.note || tracking.deliveryProof.uploadedAt" class="px-5 py-3 text-xs text-slate-600 bg-slate-50">
+            <p v-if="tracking.deliveryProof.note" class="font-medium text-slate-800">{{ tracking.deliveryProof.note }}</p>
+            <p v-if="tracking.deliveryProof.uploadedAt" class="text-[11px] text-slate-400 mt-0.5">
+              Diunggah pada {{ formatDate(tracking.deliveryProof.uploadedAt, true) }}
+            </p>
+          </div>
+        </div>
+      </div>
+    </teleport>
   </div>
 </template>
 
@@ -172,6 +215,8 @@ import {
   CheckCircle2,
   XCircle,
   Copy,
+  Image as ImageIcon,
+  X,
 } from 'lucide-vue-next'
 import api from '@/services/api'
 import { useToastStore } from '@/stores/toast'
@@ -185,6 +230,7 @@ const orderCode = ref(String(route.params.orderNumber || route.query.order || ''
 const loading = ref(false)
 const tracking = ref(null)
 const errorMsg = ref('')
+const showProofModal = ref(false)
 
 const steps = [
   { status: 'WAITING_PAYMENT', label: 'Menunggu Bayar', icon: Clock },

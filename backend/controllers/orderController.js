@@ -15,6 +15,7 @@ import {
 import { validateOrderTransition } from '../utils/orderStatus.js'
 import { createNotification } from '../services/notificationService.js'
 import { notifyAdminNewOrder } from '../services/whatsappService.js'
+import { uploadImageFile, deleteImageFile } from '../services/uploadService.js'
 import {
   ORDER_STATUS,
   ORDER_STATUS_LABELS,
@@ -224,7 +225,7 @@ export const trackOrderByNumber = asyncHandler(async (req, res, next) => {
 
   const order = await Order.findOne({ orderNumber })
     .populate('payment', 'status method paidAt')
-    .select('orderNumber status statusHistory shippingCourier trackingNumber shippingAddress.city shippingAddress.province paymentMethod items totalAmount subtotal shippingCost createdAt updatedAt payment')
+    .select('orderNumber status statusHistory shippingCourier trackingNumber deliveryProof shippingAddress.city shippingAddress.province paymentMethod items totalAmount subtotal shippingCost createdAt updatedAt payment')
 
   if (!order) {
     return next(new AppError(`Pesanan dengan nomor "${orderNumber}" tidak ditemukan.`, 404))
@@ -243,6 +244,13 @@ export const trackOrderByNumber = asyncHandler(async (req, res, next) => {
         })),
         shippingCourier: order.shippingCourier,
         trackingNumber: order.trackingNumber || '',
+        deliveryProof: order.deliveryProof?.url
+          ? {
+              url: order.deliveryProof.url,
+              note: order.deliveryProof.note || '',
+              uploadedAt: order.deliveryProof.uploadedAt,
+            }
+          : null,
         destinationCity: order.shippingAddress?.city || '-',
         destinationProvince: order.shippingAddress?.province || '-',
         paymentMethod: order.paymentMethod,
@@ -648,6 +656,45 @@ export const updateOrderStatus = asyncHandler(async (req, res, next) => {
   res.json({
     success: true,
     message: 'Status pesanan berhasil diperbarui.',
+    data: { order },
+  })
+})
+
+// Admin: upload or replace delivery proof photo
+export const uploadDeliveryProof = asyncHandler(async (req, res, next) => {
+  const order = await Order.findById(req.params.id)
+  if (!order) {
+    return next(new AppError('Pesanan tidak ditemukan.', 404))
+  }
+
+  if (!req.file) {
+    return next(new AppError('Foto bukti pengiriman wajib dipilih.', 400))
+  }
+
+  if (order.deliveryProof?.publicId) {
+    await deleteImageFile(order.deliveryProof.publicId)
+  }
+
+  const uploaded = await uploadImageFile(req.file, 'nexora-store/proofs')
+  order.deliveryProof = {
+    url: uploaded.url,
+    publicId: uploaded.publicId || '',
+    note: sanitizeText(req.body.note || ''),
+    uploadedAt: new Date(),
+  }
+  await order.save()
+
+  await createNotification({
+    user: order.user,
+    title: `Bukti Pengiriman Tersedia (${order.orderNumber})`,
+    message: 'Admin telah mengunggah foto bukti pengiriman untuk pesanan Anda.',
+    type: 'ORDER',
+    link: `/orders/${order._id}`,
+  })
+
+  res.json({
+    success: true,
+    message: 'Bukti pengiriman berhasil diunggah.',
     data: { order },
   })
 })

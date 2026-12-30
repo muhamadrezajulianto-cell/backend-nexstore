@@ -4,6 +4,7 @@ import Product from '../models/Product.js'
 import { ORDER_STATUS, ORDER_STATUS_LABELS, PAYMENT_STATUS } from '../config/constants.js'
 import { createNotification } from '../services/notificationService.js'
 import { sendWhatsAppMessage, normalizeWaNumber } from '../services/whatsappService.js'
+import { uploadImageFromUrl, deleteImageFile } from '../services/uploadService.js'
 import { validateOrderTransition } from '../utils/orderStatus.js'
 
 const COMMAND_STATUS_MAP = {
@@ -26,6 +27,7 @@ const HELP_TEXT = [
   `• /selesai [NO_ORDER]`,
   `• /batal [NO_ORDER] [ALASAN]`,
   `• /lunas [NO_ORDER]`,
+  `• /foto [NO_ORDER] (kirim sambil lampirkan foto)`,
   `• /cek [NO_ORDER]`,
   ``,
   `_Jika NO_ORDER dikosongkan, perintah berlaku untuk pesanan terbaru._`,
@@ -90,6 +92,36 @@ export const handleFonnteWebhook = async (req, res) => {
     const order = await findTargetOrder(orderNumber)
     if (!order) {
       await reply(`Pesanan ${orderNumber || 'terbaru'} tidak ditemukan.`)
+      return res.json({ success: true })
+    }
+
+    if (cmd === '/foto' || cmd === '/bukti') {
+      const mediaUrl = req.body?.url || req.body?.media || ''
+      if (!mediaUrl) {
+        await reply(`⚠️ Lampirkan foto saat mengirim perintah */foto ${order.orderNumber}*.`)
+        return res.json({ success: true, ignored: true })
+      }
+      if (order.deliveryProof?.publicId) {
+        await deleteImageFile(order.deliveryProof.publicId)
+      }
+      const uploaded = await uploadImageFromUrl(mediaUrl, 'nexora-store/proofs')
+      order.deliveryProof = {
+        url: uploaded.url,
+        publicId: uploaded.publicId || '',
+        note: extraText || 'Bukti pengiriman diunggah oleh Admin via WhatsApp.',
+        uploadedAt: new Date(),
+      }
+      await order.save()
+
+      await createNotification({
+        user: order.user,
+        title: `Bukti Pengiriman Tersedia (${order.orderNumber})`,
+        message: 'Foto bukti pengiriman pesanan Anda telah tersedia.',
+        type: 'ORDER',
+        link: `/orders/${order._id}`,
+      })
+
+      await reply(`✅ Foto bukti pengiriman untuk pesanan *${order.orderNumber}* berhasil disimpan dan kini tampil di halaman Lacak Pesanan.`)
       return res.json({ success: true })
     }
 

@@ -117,6 +117,12 @@ const orderSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    deliveryProof: {
+      url: { type: String, default: '' },
+      publicId: { type: String, default: '' },
+      note: { type: String, default: '' },
+      uploadedAt: { type: Date, default: null },
+    },
     isDemoOrder: {
       type: Boolean,
       default: false,
