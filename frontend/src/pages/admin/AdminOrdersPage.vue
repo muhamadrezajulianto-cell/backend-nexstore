@@ -114,7 +114,17 @@
               </td>
               <td class="px-4 py-3 text-slate-500">{{ formatDate(o.createdAt, true) }}</td>
               <td class="px-4 py-3 text-right">
-                <button @click="openEdit(o)" class="px-3 py-1.5 rounded-lg bg-brand-50 text-brand-700 font-semibold hover:bg-brand-100">
+                <span
+                  v-if="o.status === 'COMPLETED' || o.status === 'CANCELLED'"
+                  class="text-[11px] font-semibold text-slate-400"
+                >
+                  Final
+                </span>
+                <button
+                  v-else
+                  @click="openEdit(o)"
+                  class="px-3 py-1.5 rounded-lg bg-brand-50 text-brand-700 font-semibold hover:bg-brand-100"
+                >
                   Kelola
                 </button>
               </td>

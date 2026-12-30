@@ -4,6 +4,7 @@ import Product from '../models/Product.js'
 import { ORDER_STATUS, ORDER_STATUS_LABELS, PAYMENT_STATUS } from '../config/constants.js'
 import { createNotification } from '../services/notificationService.js'
 import { sendWhatsAppMessage, normalizeWaNumber } from '../services/whatsappService.js'
+import { validateOrderTransition } from '../utils/orderStatus.js'
 
 const COMMAND_STATUS_MAP = {
   '/proses': ORDER_STATUS.PROCESSING,
@@ -110,6 +111,14 @@ export const handleFonnteWebhook = async (req, res) => {
     }
 
     if (cmd === '/lunas' || cmd === '/paid') {
+      if (order.status === ORDER_STATUS.CANCELLED) {
+        await reply(`⚠️ Pesanan *${order.orderNumber}* sudah dibatalkan dan tidak dapat ditandai lunas.`)
+        return res.json({ success: true, ignored: true })
+      }
+      if (order.payment?.status === PAYMENT_STATUS.PAID) {
+        await reply(`ℹ️ Pembayaran pesanan *${order.orderNumber}* sudah berstatus *PAID*.`)
+        return res.json({ success: true, ignored: true })
+      }
       if (order.payment) {
         await Payment.findByIdAndUpdate(order.payment._id, {
           status: PAYMENT_STATUS.PAID,
@@ -143,6 +152,12 @@ export const handleFonnteWebhook = async (req, res) => {
     }
 
     const prevStatus = order.status
+    const check = validateOrderTransition(prevStatus, targetStatus)
+    if (!check.valid) {
+      await reply(`⚠️ ${check.message}`)
+      return res.json({ success: true, ignored: true, message: check.message })
+    }
+
     order.status = targetStatus
 
     let note = `Status diperbarui menjadi ${ORDER_STATUS_LABELS[targetStatus]} oleh Admin via WhatsApp.`

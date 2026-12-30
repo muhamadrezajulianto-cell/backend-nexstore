@@ -12,6 +12,7 @@ import {
   EXCEL_THIN_BORDER,
   EXCEL_CURRENCY_FMT,
 } from '../utils/reportFilter.js'
+import { validateOrderTransition } from '../utils/orderStatus.js'
 import { createNotification } from '../services/notificationService.js'
 import { notifyAdminNewOrder } from '../services/whatsappService.js'
 import {
@@ -593,6 +594,29 @@ export const updateOrderStatus = asyncHandler(async (req, res, next) => {
   }
 
   const prevStatus = order.status
+  const isResiOnlyUpdate =
+    status === prevStatus &&
+    status === ORDER_STATUS.SHIPPED &&
+    trackingNumber !== undefined &&
+    trackingNumber.trim() !== order.trackingNumber
+
+  if (!isResiOnlyUpdate) {
+    const check = validateOrderTransition(prevStatus, status)
+    if (!check.valid) {
+      return next(new AppError(check.message, 400))
+    }
+  }
+
+  if (isResiOnlyUpdate) {
+    order.trackingNumber = sanitizeText(trackingNumber)
+    await order.save()
+    return res.json({
+      success: true,
+      message: 'Nomor resi berhasil diperbarui.',
+      data: { order },
+    })
+  }
+
   order.status = status
   if (trackingNumber !== undefined) {
     order.trackingNumber = sanitizeText(trackingNumber)
