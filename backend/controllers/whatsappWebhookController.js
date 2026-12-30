@@ -60,9 +60,12 @@ const findTargetOrder = async (orderNumber) => {
 export const handleFonnteWebhook = async (req, res) => {
   // Always acknowledge Fonnte webhook promptly
   const senderRaw = req.body?.sender || req.body?.from || ''
-  const messageRaw = String(req.body?.message || req.body?.text || '').trim()
+  const messageRaw = String(req.body?.message || req.body?.caption || req.body?.text || '').trim()
+  const incomingMediaUrl = req.body?.url || req.body?.media || req.body?.file || req.body?.image || ''
 
-  console.log(`[WA Webhook] Incoming sender="${senderRaw}" message="${messageRaw}"`)
+  console.log(
+    `[WA Webhook] Incoming sender="${senderRaw}" message="${messageRaw}" hasMedia=${Boolean(incomingMediaUrl)} keys=${Object.keys(req.body || {}).join(',')}`
+  )
 
   if (!messageRaw.startsWith('/')) {
     return res.json({ success: true, ignored: true })
@@ -112,7 +115,7 @@ export const handleFonnteWebhook = async (req, res) => {
     }
 
     if (cmd === '/foto' || cmd === '/bukti') {
-      const mediaUrl = req.body?.url || req.body?.media || ''
+      const mediaUrl = incomingMediaUrl
       if (!mediaUrl) {
         await reply(`⚠️ Lampirkan foto saat mengirim perintah */foto ${order.orderNumber}*.`)
         return res.json({ success: true, ignored: true })
@@ -120,7 +123,14 @@ export const handleFonnteWebhook = async (req, res) => {
       if (order.deliveryProof?.publicId) {
         await deleteImageFile(order.deliveryProof.publicId)
       }
-      const uploaded = await uploadImageFromUrl(mediaUrl, 'nexora-store/proofs')
+      let uploaded
+      try {
+        uploaded = await uploadImageFromUrl(mediaUrl, 'nexora-store/proofs')
+      } catch (uploadErr) {
+        console.error('[WA Webhook] Upload bukti gagal:', uploadErr.message)
+        await reply(`⚠️ Gagal menyimpan foto bukti untuk *${order.orderNumber}*: ${uploadErr.message}`)
+        return res.json({ success: false, message: uploadErr.message })
+      }
       order.deliveryProof = {
         url: uploaded.url,
         publicId: uploaded.publicId || '',
