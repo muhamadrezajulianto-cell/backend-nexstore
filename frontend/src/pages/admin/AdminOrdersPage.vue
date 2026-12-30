@@ -196,7 +196,7 @@
             </div>
             <div>
               <label class="label-field">Catatan (opsional)</label>
-              <input v-model="proofNote" placeholder="Contoh: Diterima oleh yang bersangkutan" class="input-field" />
+              <input v-model="proofNote" placeholder="Otomatis: Diterima Oleh Yang Bersangkutan" class="input-field" />
             </div>
             <div class="flex justify-end gap-2 pt-2">
               <button type="button" @click="proofOrder = null" class="btn-secondary">Tutup</button>

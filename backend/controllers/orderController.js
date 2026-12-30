@@ -12,7 +12,11 @@ import {
   EXCEL_THIN_BORDER,
   EXCEL_CURRENCY_FMT,
 } from '../utils/reportFilter.js'
-import { validateOrderTransition } from '../utils/orderStatus.js'
+import {
+  validateOrderTransition,
+  getSkippedStatuses,
+  DEFAULT_PROOF_NOTE,
+} from '../utils/orderStatus.js'
 import { createNotification } from '../services/notificationService.js'
 import { notifyAdminNewOrder } from '../services/whatsappService.js'
 import { uploadImageFile, deleteImageFile } from '../services/uploadService.js'
@@ -629,6 +633,17 @@ export const updateOrderStatus = asyncHandler(async (req, res, next) => {
   if (trackingNumber !== undefined) {
     order.trackingNumber = sanitizeText(trackingNumber)
   }
+
+  // Auto-fill skipped intermediate steps so timeline stays complete
+  const skipped = getSkippedStatuses(prevStatus, status)
+  for (const midStatus of skipped) {
+    order.statusHistory.push({
+      status: midStatus,
+      note: `Pesanan telah melewati tahap ${ORDER_STATUS_LABELS[midStatus]}.`,
+      updatedBy: req.user._id,
+    })
+  }
+
   order.statusHistory.push({
     status,
     note: sanitizeText(note || `Status diubah menjadi ${ORDER_STATUS_LABELS[status]}.`),
@@ -676,10 +691,11 @@ export const uploadDeliveryProof = asyncHandler(async (req, res, next) => {
   }
 
   const uploaded = await uploadImageFile(req.file, 'nexora-store/proofs')
+  const proofNote = sanitizeText(req.body.note || '').trim() || DEFAULT_PROOF_NOTE
   order.deliveryProof = {
     url: uploaded.url,
     publicId: uploaded.publicId || '',
-    note: sanitizeText(req.body.note || ''),
+    note: proofNote,
     uploadedAt: new Date(),
   }
   await order.save()

@@ -11,6 +11,28 @@ const STATUS_RANK = {
 
 export const FINAL_ORDER_STATUSES = [ORDER_STATUS.COMPLETED, ORDER_STATUS.CANCELLED]
 
+export const FULFILLMENT_SEQUENCE = [
+  ORDER_STATUS.WAITING_PAYMENT,
+  ORDER_STATUS.PROCESSING,
+  ORDER_STATUS.PACKED,
+  ORDER_STATUS.SHIPPED,
+  ORDER_STATUS.COMPLETED,
+]
+
+/**
+ * Returns skipped intermediate statuses strictly between currentStatus and targetStatus.
+ * Example: PROCESSING -> COMPLETED returns [PACKED, SHIPPED]
+ */
+export const getSkippedStatuses = (currentStatus, targetStatus) => {
+  if (targetStatus === ORDER_STATUS.CANCELLED) return []
+  const curIdx = FULFILLMENT_SEQUENCE.indexOf(currentStatus)
+  const tgtIdx = FULFILLMENT_SEQUENCE.indexOf(targetStatus)
+  if (curIdx === -1 || tgtIdx === -1 || tgtIdx <= curIdx + 1) return []
+  return FULFILLMENT_SEQUENCE.slice(curIdx + 1, tgtIdx)
+}
+
+export const DEFAULT_PROOF_NOTE = 'Diterima Oleh Yang Bersangkutan'
+
 /**
  * Validates whether an order can transition from currentStatus -> targetStatus.
  * Prevents duplicate statuses, backward transitions, and changes after COMPLETED/CANCELLED.

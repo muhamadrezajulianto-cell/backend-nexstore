@@ -5,7 +5,11 @@ import { ORDER_STATUS, ORDER_STATUS_LABELS, PAYMENT_STATUS } from '../config/con
 import { createNotification } from '../services/notificationService.js'
 import { sendWhatsAppMessage, normalizeWaNumber } from '../services/whatsappService.js'
 import { uploadImageFromUrl, deleteImageFile } from '../services/uploadService.js'
-import { validateOrderTransition } from '../utils/orderStatus.js'
+import {
+  validateOrderTransition,
+  getSkippedStatuses,
+  DEFAULT_PROOF_NOTE,
+} from '../utils/orderStatus.js'
 
 const COMMAND_STATUS_MAP = {
   '/proses': ORDER_STATUS.PROCESSING,
@@ -20,17 +24,29 @@ const COMMAND_STATUS_MAP = {
 }
 
 const HELP_TEXT = [
-  `*Perintah Admin NEXORA STORE:*`,
-  `• /proses [NO_ORDER]`,
-  `• /dikemas [NO_ORDER]`,
-  `• /kirim [NO_ORDER] [NO_RESI]`,
-  `• /selesai [NO_ORDER]`,
-  `• /batal [NO_ORDER] [ALASAN]`,
-  `• /lunas [NO_ORDER]`,
-  `• /foto [NO_ORDER] (kirim sambil lampirkan foto)`,
-  `• /cek [NO_ORDER]`,
+  `*PERINTAH BOT ADMIN — NEXORA STORE*`,
   ``,
-  `_Jika NO_ORDER dikosongkan, perintah berlaku untuk pesanan terbaru._`,
+  `1. */proses [NO_ORDER]*`,
+  `   Ubah status ke *Diproses*`,
+  `2. */dikemas [NO_ORDER]*`,
+  `   Ubah status ke *Dikemas*`,
+  `3. */kirim [NO_ORDER] [NO_RESI]*`,
+  `   Ubah status ke *Dikirim* (+ simpan resi)`,
+  `4. */selesai [NO_ORDER]*`,
+  `   Selesaikan pesanan (tahap yg terlewat otomatis tercatat)`,
+  `5. */batal [NO_ORDER] [ALASAN]*`,
+  `   Batalkan pesanan & kembalikan stok otomatis`,
+  `6. */lunas [NO_ORDER]*`,
+  `   Tandai pembayaran *PAID* & mulai proses`,
+  `7. */foto [NO_ORDER] [CATATAN]*`,
+  `   Kirim *sambil lampirkan foto* bukti pengiriman.`,
+  `   _(Catatan kosong otomatis: "${DEFAULT_PROOF_NOTE}")_`,
+  `8. */cek [NO_ORDER]*`,
+  `   Cek status & resi pesanan`,
+  `9. */help*`,
+  `   Tampilkan daftar perintah ini`,
+  ``,
+  `_Tips: Jika NO_ORDER dikosongkan, perintah otomatis berlaku untuk pesanan terbaru._`,
 ].join('\n')
 
 const findTargetOrder = async (orderNumber) => {
@@ -108,7 +124,7 @@ export const handleFonnteWebhook = async (req, res) => {
       order.deliveryProof = {
         url: uploaded.url,
         publicId: uploaded.publicId || '',
-        note: extraText || 'Bukti pengiriman diunggah oleh Admin via WhatsApp.',
+        note: extraText || DEFAULT_PROOF_NOTE,
         uploadedAt: new Date(),
       }
       await order.save()
@@ -198,6 +214,15 @@ export const handleFonnteWebhook = async (req, res) => {
       note = `Pesanan telah dikirim dengan nomor resi: ${extraText}`
     } else if (targetStatus === ORDER_STATUS.CANCELLED && extraText) {
       note = `Pesanan dibatalkan: ${extraText}`
+    }
+
+    // Auto-fill skipped intermediate steps so tracking timeline is always complete
+    const skipped = getSkippedStatuses(prevStatus, targetStatus)
+    for (const midStatus of skipped) {
+      order.statusHistory.push({
+        status: midStatus,
+        note: `Pesanan telah melewati tahap ${ORDER_STATUS_LABELS[midStatus]}.`,
+      })
     }
 
     order.statusHistory.push({
